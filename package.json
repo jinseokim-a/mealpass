@@ -1,0 +1,10 @@
+{
+  "name": "mealpass",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "test": "cargo test",
+    "build:wasm": "stellar contract build"
+  }
+}

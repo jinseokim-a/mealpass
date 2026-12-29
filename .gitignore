@@ -1,0 +1,10 @@
+.env*
+*.key
+*.pem
+.stellar/
+.local/
+target/
+node_modules/
+*.wasm
+dist/
+.DS_Store
