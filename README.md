@@ -20,19 +20,49 @@ A company deposits its meal budget into a Soroban contract. Employees can pay on
 | Scripts | Node.js 22.12 or newer, `@stellar/stellar-sdk` 17.4.0, `qrcode` 1.5.4 |
 | Dashboard | Static HTML, CSS and JavaScript, four screens, no framework |
 
+## Key evidence at a glance
+
+**Three payments that break the rules, each rejected on testnet:**
+
+| Error | What was attempted | Ledger | Transaction |
+|---|---|---:|---|
+| `#10 MerchantNotEnrolled` | Employee A pays an unregistered restaurant | 6503816 | [`1b6a3ff5414d85765b9a5198187619ff9da7240334c29a7ec5ef73c36961e21e`](https://stellar.expert/explorer/testnet/tx/1b6a3ff5414d85765b9a5198187619ff9da7240334c29a7ec5ef73c36961e21e) |
+| `#13 OverDailyCap` | Employee A exceeds the daily cap | 6503817 | [`fddffeddce65dd7be2870526faa1926ce2a302ea53e3faddf89f0f6330966ecc`](https://stellar.expert/explorer/testnet/tx/fddffeddce65dd7be2870526faa1926ce2a302ea53e3faddf89f0f6330966ecc) |
+| `#9 PeriodEnded` | Employee B pays after the period ended | 6503833 | [`630f3f94c593b82e9195aa25937c60cb1b74cb44917173100e7e4f01358bc52e`](https://stellar.expert/explorer/testnet/tx/630f3f94c593b82e9195aa25937c60cb1b74cb44917173100e7e4f01358bc52e) |
+
+**Refund:** `close_period` returned 383,000 to the employer in ledger 6503834: [`2f9341c0587f43f9c05732098e6e5c50ba2fe44e192e42e0f455e1faf31b366c`](https://stellar.expert/explorer/testnet/tx/2f9341c0587f43f9c05732098e6e5c50ba2fe44e192e42e0f455e1faf31b366c)
+
+**Settlement: 400,000 funded = 17,000 paid + 383,000 refunded** (closed, pool 0).
+
+**Tax mapping:** Korea's Income Tax Act, Article 12, subparagraph 3, item (reo), sets KRW 200,000 per month as a non-taxable meal allowance. The demo borrows that number as `monthly_allowance = 200,000`. This is a parameter mapping only, not a claim that the exemption requirements are met and not tax advice.
+
+**Quick start:** one command reproduces the full scenario.
+
+> **Warning:** `npm run demo` deploys a new testnet contract and overwrites `deployments/testnet.json`. Run it in a separate temporary clone to preserve the recorded evidence. See [How to run locally](#how-to-run-locally).
+
+```bash
+npm ci
+npm run demo
+```
+
+`npm test` runs the 20 contract unit tests.
+
 ## Contents
 
-1. [What it does](#what-it-does)
-2. [Who it is for](#who-it-is-for)
-3. [Live evidence: deployed contract and transactions](#live-evidence-deployed-contract-and-transactions)
-4. [Architecture and 4-screen dashboard](#architecture-and-4-screen-dashboard)
-5. [Korea Income Tax Act Article 12 mapping](#korea-income-tax-act-article-12-mapping)
-6. [How to run locally](#how-to-run-locally)
-7. [Known limitations and security notes](#known-limitations-and-security-notes)
-8. [Contract reference](#contract-reference)
-9. [Repository layout](#repository-layout)
-10. [License](#license)
-11. [한국어 요약](#한국어-요약)
+1. [Key evidence at a glance](#key-evidence-at-a-glance)
+2. [What it does](#what-it-does)
+3. [Why this is different, and why Stellar](#why-this-is-different-and-why-stellar)
+4. [Who it is for](#who-it-is-for)
+5. [Live evidence: deployed contract and transactions](#live-evidence-deployed-contract-and-transactions)
+6. [Architecture and 4-screen dashboard](#architecture-and-4-screen-dashboard)
+7. [Korea Income Tax Act Article 12 mapping](#korea-income-tax-act-article-12-mapping)
+8. [How to run locally](#how-to-run-locally)
+9. [Dashboard screenshots](#dashboard-screenshots)
+10. [Known limitations and security notes](#known-limitations-and-security-notes)
+11. [Contract reference](#contract-reference)
+12. [Repository layout](#repository-layout)
+13. [License](#license)
+14. [한국어 요약](#한국어-요약)
 
 ## What it does
 
@@ -64,6 +94,44 @@ What the contract deliberately leaves out:
 - There is no function to change the administrator, change limits, remove an enrollment, upgrade the contract or withdraw funds in an emergency.
 - There is no function that sends tokens to an employee, so the contract gives employees no way to cash out a balance.
 
+## Why this is different, and why Stellar
+
+The voucher itself is not new. Mobile meal vouchers such as 식권대장 and 비플식권 already exist, and so do corporate cards. The demand is real, and this is a comparison with those services, not a new category. What MealPass claims as different is narrower: who enforces the rules, who can check a rejection, and where the money can go.
+
+| Question | Typical meal voucher or corporate card | MealPass |
+|---|---|---|
+| Who enforces the limit? | The operator's server or the card network's rules | Public contract code |
+| Who can prove a rejection? | The operator, from its internal records | Anyone, by looking up a failed transaction and its error number |
+| When is the restaurant paid? | On the operator's settlement cycle | In the same transaction as the payment |
+| Where does the unused balance go? | Depends on the contract with the operator | `close_period` can send it only to the employer's address |
+| Can the employee cash out? | Depends on the service's policy | No function sends tokens to an employee |
+
+Fees and settlement cycles vary by service. They have not been verified, so they are not compared here.
+
+### Key differences
+
+- **Employees hold a limit, not a token.** An employee needs a key to sign payments, but no meal money ever sits in an employee wallet. There is nothing to recover and no transfer restriction to add, and the standard XLM SAC works unchanged.
+- **The rules cannot be overridden.** The contract has no function to change limits, change the administrator, remove enrollments, upgrade or withdraw in an emergency.
+- **Payment and record move together.** The payment to the restaurant and the state update happen in one transaction. If either fails, both are reverted.
+
+### Why Stellar
+
+| What MealPass needs | What it uses on Stellar |
+|---|---|
+| Rules checked before money moves | A Soroban contract with no administrator override |
+| Payment and restaurant transfer as one step | One `pay` call that invokes the SAC `transfer` |
+| Records that others can check | A public ledger, contract events and an RPC anyone can query |
+| No new token | The existing XLM SAC |
+| Quick confirmation | Ledgers that close about every 5 seconds on testnet |
+
+### Likely objections
+
+- **"A database would do."** That is true for one company managing only its own staff. A shared ledger matters when the company and the restaurants need the same settlement record.
+- **"Put transfer restrictions on a token."** The employee would then hold a token, and cash-out and transfer restrictions would be needed. MealPass gives the employee a limit, not a balance.
+- **"The company can change the rules."** No function changes the limits or the period after creation. The company can add restaurants and employees during the period, and it cannot withdraw before the period ends.
+- **"Is the refund automatic?"** No. A contract does not run itself, so the employer calls `close_period` after the period ends. The contract fixes the earliest time, the amount and the destination.
+- **"Is employee spending public?"** Yes. Addresses, amounts and times are on a public ledger. This is listed under [known limitations](#known-limitations-and-security-notes).
+
 ## Who it is for
 
 MealPass is designed for a small company that has no cafeteria and deals with a few restaurants nearby. The buyer is the employer, because the employer gets the main benefits: unused money comes back, and payments outside the rules are rejected.
@@ -78,7 +146,7 @@ No company, employee or restaurant has been interviewed, and there are no active
 
 ## Live evidence: deployed contract and transactions
 
-Every value in this section comes from [`deployments/testnet.json`](deployments/testnet.json). The dashboard's copy, `web/deployments/testnet.json`, is byte-for-byte identical.
+Unless noted otherwise, every value in this section comes from [`deployments/testnet.json`](deployments/testnet.json). The dashboard's copy, `web/deployments/testnet.json`, is byte-for-byte identical.
 
 | Item | Value |
 |---|---|
@@ -157,7 +225,23 @@ The table lists all 13 contract transactions from the recorded run: 10 succeeded
 
 The failed transactions are also included on-chain; their state changes and events were reverted, and the error numbers were read from the diagnostic events (`diagnosticEventsXdr`).
 
-**Testnet evidence and unit-test evidence are different.** The period allowance error (`OverMonthlyCap`) is proven only by the unit test suite (18 tests), not on testnet.
+**Testnet evidence and unit-test evidence are different.** The period allowance error (`OverMonthlyCap`) is proven only by the unit test suite (20 tests), not on testnet.
+
+### Rejected-transaction RPC evidence
+
+Horizon's `resultXdr` for these transactions does not contain the contract error number. The number comes from the diagnostic events (`diagnosticEventsXdr`) in the RPC `getTransaction` response.
+
+The raw JSON-RPC `getTransaction` responses for the three rejected transactions were saved before the RPC retention window expires:
+
+| Saved response | Status | Contract error in the diagnostic events |
+|---|---|---|
+| [`deployments/evidence/rejected-tx-10.json`](deployments/evidence/rejected-tx-10.json) | `FAILED` | #10 `MerchantNotEnrolled` |
+| [`deployments/evidence/rejected-tx-13.json`](deployments/evidence/rejected-tx-13.json) | `FAILED` | #13 `OverDailyCap` |
+| [`deployments/evidence/rejected-tx-9.json`](deployments/evidence/rejected-tx-9.json) | `FAILED` | #9 `PeriodEnded` |
+
+They were fetched from `https://soroban-testnet.stellar.org` on 2026-12-30, around 01:13 KST.
+
+The RPC keeps about 7 days of history (120,960 ledgers at about 5 seconds per ledger), so the live RPC copy of these transactions expires around 2027-01-05 20:12 KST. The saved files keep the evidence after that. `npm run demo` also reproduces the same three rejections with the same error numbers, read from the diagnostic events of the new run.
 
 ## Architecture and 4-screen dashboard
 
@@ -199,28 +283,6 @@ Supporting files:
 - `scripts/serve.mjs` serves `web/` locally, at `127.0.0.1:4173` by default. It accepts only GET and HEAD requests.
 - `web/_headers` sets the Cloudflare Pages security headers, including the Content Security Policy (CSP).
 
-### Screenshots
-
-![Overview screen on desktop](docs/dashboard-overview-desktop.png)
-
-*Overview / 개요: contract, program parameters, totals and recent transactions.*
-
-![Employees screen on desktop](docs/dashboard-employees-desktop.png)
-
-*Employees / 직원 QR 식권: usage against both limits, identification QR codes and activity.*
-
-![Merchants screen on desktop](docs/dashboard-merchants-desktop.png)
-
-*Merchants / 가맹 식당: amounts received and the payment to an outside restaurant that the contract blocked.*
-
-![Settlement screen on desktop](docs/dashboard-settlement-desktop.png)
-
-*Settlement / 정산·검증: the settlement equation and all 13 transactions.*
-
-![Overview screen on mobile](docs/dashboard-overview-mobile.png)
-
-*Overview / 개요 on a mobile screen.*
-
 ## Korea Income Tax Act Article 12 mapping
 
 Under Article 12, subparagraph 3, item (reo) of Korea's Income Tax Act (소득세법 제12조 제3호 러목), a meal allowance of up to KRW 200,000 per month received by an employee is non-taxable. The demo borrows this number as a recognizable default: `monthly_allowance = 200,000`.
@@ -258,7 +320,7 @@ No environment variables or secrets are needed. Apart from installing tools and 
 
 ```bash
 npm ci
-npm test              # cargo test — 18 unit tests
+npm test              # cargo test — 20 unit tests
 npm run build:wasm    # stellar contract build → target/wasm32v1-none/release/mealpass.wasm
 npm run build:web     # copy deployments/testnet.json into web/, regenerate ledger keys and QR SVGs
 npm run web:dev       # serve web/ at http://127.0.0.1:4173/
@@ -269,7 +331,7 @@ npm run check:secrets # scan files that could be committed for Stellar secret ke
 
 | Command | What it does | Network |
 |---|---|---|
-| `npm test` | Runs the 18 contract unit tests | Only to download dependencies the first time |
+| `npm test` | Runs the 20 contract unit tests | Only to download dependencies the first time |
 | `npm run build:wasm` | Builds the contract WASM | Only to download dependencies the first time |
 | `npm run build:web` | Copies the record and generates ledger keys and QR codes | Not needed |
 | `npm run web:dev` | Serves the dashboard locally | Only for the live RPC check; saved values work without it |
@@ -305,6 +367,33 @@ Pass options after `--`, for example `npm run demo -- --period 240`.
 
 To look at the recorded result without installing anything, open the read-only dashboard at https://mealpass.pages.dev.
 
+## Dashboard screenshots
+
+<details>
+<summary>Dashboard screenshots (5 full-page images)</summary>
+
+![Overview screen on desktop](docs/dashboard-overview-desktop.png)
+
+*Overview / 개요: contract, program parameters, totals and recent transactions.*
+
+![Employees screen on desktop](docs/dashboard-employees-desktop.png)
+
+*Employees / 직원 QR 식권: usage against both limits, identification QR codes and activity.*
+
+![Merchants screen on desktop](docs/dashboard-merchants-desktop.png)
+
+*Merchants / 가맹 식당: amounts received and the payment to an outside restaurant that the contract blocked.*
+
+![Settlement screen on desktop](docs/dashboard-settlement-desktop.png)
+
+*Settlement / 정산·검증: the settlement equation and all 13 transactions.*
+
+![Overview screen on mobile](docs/dashboard-overview-mobile.png)
+
+*Overview / 개요 on a mobile screen.*
+
+</details>
+
 ## Known limitations and security notes
 
 ### What is mocked or not done
@@ -333,7 +422,7 @@ Further details:
 - There has been no external security audit.
 - There are no functions to change the administrator or limits, remove enrollments, upgrade the contract or make an emergency withdrawal.
 - `pay` always requires the employee's signature through `employee.require_auth()`.
-- The testnet RPC retention window was 120,960 ledgers, about 7 days, when checked. The history of record is therefore `deployments/testnet.json`; event queries are only a secondary source.
+- The testnet RPC retention window was 120,960 ledgers, about 7 days, when checked. The history of record is therefore `deployments/testnet.json`; event queries are only a secondary source. The raw RPC responses for the three rejected transactions are preserved in [`deployments/evidence/`](deployments/evidence/).
 
 ### Security notes
 
@@ -403,7 +492,12 @@ A missing signature is a host authorization error, not `Unauthorized` (3), and r
 
 ### Unit tests
 
-The 18 tests in [`contracts/mealpass/src/test.rs`](contracts/mealpass/src/test.rs) cover successful funding, enrollment, payment and refund, the employee signature requirement, matching results from `quote_pay` and `pay`, and these rejections and boundaries: period allowance exceeded (14), employee not enrolled (11), zero or negative amount (5), enrollment beyond the funding (15), closing during the period (16), closing twice (17), and the daily cap reset at midnight KST.
+The 20 tests in [`contracts/mealpass/src/test.rs`](contracts/mealpass/src/test.rs) cover successful funding, enrollment, payment and refund, the employee signature requirement, matching results from `quote_pay` and `pay`, and these rejections and boundaries: period allowance exceeded (14), employee not enrolled (11), zero or negative amount (5), enrollment beyond the funding (15), closing during the period (16), closing twice (17), and the daily cap reset at midnight KST.
+
+They also cover two employer-side rules:
+
+- **Employer signature** (`employer_functions_require_auth`): `create_program`, `enroll_merchant`, `enroll_employee` and `close_period` abort at the host when called without a signature. Signed calls record only the employer's authorization.
+- **Late enrollment** (`enroll_rejected_after_period_end_and_close`): enrollment works until one second before `period_end`, returns `PeriodEnded` (9) at `period_end`, and returns `ProgramClosed` (7) after `close_period`.
 
 ## Repository layout
 
@@ -422,7 +516,7 @@ mealpass/
 │       ├── Cargo.toml
 │       └── src/
 │           ├── lib.rs             contract
-│           └── test.rs            18 unit tests
+│           └── test.rs            20 unit tests
 ├── scripts/
 │   ├── demo.mjs                   one-command testnet demo
 │   ├── build-web.mjs              generates dashboard files
@@ -436,7 +530,11 @@ mealpass/
 │       ├── scenario.mjs
 │       └── report.mjs
 ├── deployments/
-│   └── testnet.json               evidence record
+│   ├── testnet.json               evidence record
+│   └── evidence/                  raw RPC responses for the rejected transactions
+│       ├── rejected-tx-10.json    #10 MerchantNotEnrolled
+│       ├── rejected-tx-13.json    #13 OverDailyCap
+│       └── rejected-tx-9.json     #9 PeriodEnded
 ├── docs/                          five dashboard screenshots
 └── web/
     ├── index.html

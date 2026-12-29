@@ -374,7 +374,7 @@
 
     return [
       pageHead('Overview', '개요',
-        el('p', null, 'A company meal allowance that only works at nearby restaurants. Capped per meal. Unused balance returns to the employer.')),
+        el('p', null, 'A company meal allowance that only works at nearby restaurants. Capped per day. Unused balance returns to the employer.')),
       card(
         el('h2', null, 'Contract'),
         el('div', { class: 'row' },

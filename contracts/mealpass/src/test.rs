@@ -688,3 +688,115 @@ fn quote_pay_matches_pay() {
     s.client.close_period(&s.employer);
     check(employee, merchant, 1_000, Some(Error::ProgramClosed));
 }
+
+// AC-01.1, AC-02.3, AC-03.4, AC-05.5
+#[test]
+fn employer_functions_require_auth() {
+    let s = Setup::new();
+    // Naming the employer is not enough: without a signature the host aborts
+    // the call, so no contract error number is returned.
+    s.env.set_auths(&[]);
+    let create = s.client.try_create_program(
+        &s.employer,
+        &s.token.address,
+        &FUNDING,
+        &MONTHLY,
+        &DAILY,
+        &START,
+        &END,
+    );
+    assert_eq!(create, Err(Err(InvokeError::Abort)));
+    assert_eq!(s.client.try_program_info(), Err(Ok(Error::ProgramNotFound)));
+    assert_eq!(s.token.balance(&s.employer), EMPLOYER_BALANCE);
+
+    // Must run right after a signed call: only the last call's auths are kept.
+    let assert_signed_by_employer = || {
+        let auths = s.env.auths();
+        assert_eq!(auths.len(), 1);
+        assert_eq!(auths[0].0, s.employer);
+    };
+
+    s.env.mock_all_auths();
+    s.create(FUNDING, MONTHLY, DAILY);
+    assert_signed_by_employer();
+
+    let merchant = Address::generate(&s.env);
+    let employee = Address::generate(&s.env);
+    s.env.set_auths(&[]);
+    assert_eq!(
+        s.client.try_enroll_merchant(&s.employer, &merchant),
+        Err(Err(InvokeError::Abort))
+    );
+    assert_eq!(
+        s.client.try_enroll_employee(&s.employer, &employee),
+        Err(Err(InvokeError::Abort))
+    );
+    assert!(!s.client.merchant_enrolled(&merchant));
+    assert!(!s.client.employee_enrolled(&employee));
+    let program = s.client.program_info();
+    assert_eq!(program.merchant_count, 0);
+    assert_eq!(program.employee_count, 0);
+
+    // The same calls succeed once signed. This has to happen before `END`,
+    // while enrollment is still open.
+    s.env.mock_all_auths();
+    s.client.enroll_merchant(&s.employer, &merchant);
+    assert_signed_by_employer();
+    s.client.enroll_employee(&s.employer, &employee);
+    assert_signed_by_employer();
+
+    // At `END` closing is allowed, so only the missing signature blocks it.
+    s.at(END);
+    s.env.set_auths(&[]);
+    assert_eq!(
+        s.client.try_close_period(&s.employer),
+        Err(Err(InvokeError::Abort))
+    );
+    assert!(!s.client.program_info().closed);
+    assert_eq!(s.client.pool_balance(), FUNDING);
+    assert_eq!(s.token.balance(&s.employer), EMPLOYER_BALANCE - FUNDING);
+
+    s.env.mock_all_auths();
+    s.client.close_period(&s.employer);
+    assert_signed_by_employer();
+    assert!(s.client.program_info().closed);
+}
+
+// AC-02.1, AC-03.1, AC-05.2
+#[test]
+fn enroll_rejected_after_period_end_and_close() {
+    let s = Setup::standard();
+    let late_merchant = Address::generate(&s.env);
+    let late_employee = Address::generate(&s.env);
+
+    // Enrollment stays open until the last second of the period.
+    s.at(END - 1);
+    s.client.enroll_merchant(&s.employer, &late_merchant);
+    s.client.enroll_employee(&s.employer, &late_employee);
+    assert!(s.client.merchant_enrolled(&late_merchant));
+    assert!(s.client.employee_enrolled(&late_employee));
+
+    // `period_end` is exclusive. The funding is fully allocated by now, but the
+    // period is checked first, so the error is not `InsufficientPool`.
+    s.at(END);
+    let before = s.client.program_info();
+    let blocked_merchant = Address::generate(&s.env);
+    let blocked_employee = Address::generate(&s.env);
+    let assert_blocked = |expected: Error| {
+        let merchant = s.client.try_enroll_merchant(&s.employer, &blocked_merchant);
+        assert_eq!(contract_error(merchant), expected);
+        let employee = s.client.try_enroll_employee(&s.employer, &blocked_employee);
+        assert_eq!(contract_error(employee), expected);
+        assert!(!s.client.merchant_enrolled(&blocked_merchant));
+        assert!(!s.client.employee_enrolled(&blocked_employee));
+    };
+    assert_blocked(Error::PeriodEnded);
+    assert_eq!(s.client.program_info(), before);
+
+    // Once closed, the closed state is reported instead of the ended period.
+    s.client.close_period(&s.employer);
+    let closed = s.client.program_info();
+    assert!(closed.closed);
+    assert_blocked(Error::ProgramClosed);
+    assert_eq!(s.client.program_info(), closed);
+}

@@ -61,7 +61,7 @@ function poolBalanceKey(tokenAddress, contractId) {
   }));
 }
 
-function buildLedgerKeys({ contract_id: contractId, token, accounts }) {
+function buildLedgerKeys({ contract_id: contractId, token, accounts, generated_at: generatedAt }) {
   const entry = (id, kind, address, key) => ({ id, kind, address, key: key.toXdr('base64') });
   const stateEntry = (id, kind, variant) =>
     entry(id, kind, accounts[id], contractDataKey(contractId, variant, accounts[id]));
@@ -70,7 +70,7 @@ function buildLedgerKeys({ contract_id: contractId, token, accounts }) {
     network: 'testnet',
     contract_id: contractId,
     token_address: token.address,
-    generated_at: new Date().toISOString(),
+    generated_at: generatedAt,
     entries: [
       entry('program', 'program', null, instanceKey(contractId)),
       stateEntry('employee_a', 'employee', 'Employee'),

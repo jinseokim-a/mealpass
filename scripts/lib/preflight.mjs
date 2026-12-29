@@ -10,7 +10,7 @@ const MIDNIGHT_MARGIN_SECONDS = 180;
 const AFTER_MIDNIGHT_SECONDS = 5;
 
 const STELLAR_HELP = 'stellar-cli 30.1.0 or newer is required. Install: cargo install --locked stellar-cli@30.1.0';
-const RUSTC_HELP = 'rustc 1.91.0 or newer is required. Install: rustup install 1.91.0';
+const RUSTC_HELP = 'rustc 1.101.0 or newer is required. Install: rustup install 1.101.0';
 const TARGET_HELP = 'Rust target wasm32v1-none is required. Install: rustup target add wasm32v1-none';
 
 /** Extracts the first x.y.z version from a text, or null. */
@@ -66,7 +66,7 @@ function checkTools() {
     return version;
   };
   const stellar = versionOf('stellar', /^stellar(?:-cli)?\s+(\d+\.\d+\.\d+)/m, '30.1.0', STELLAR_HELP);
-  const rustc = versionOf('rustc', /^rustc\s+(\d+\.\d+\.\d+)/m, '1.91.0', RUSTC_HELP);
+  const rustc = versionOf('rustc', /^rustc\s+(\d+\.\d+\.\d+)/m, '1.101.0', RUSTC_HELP);
 
   const targets = toolOutput('rustup', ['target', 'list', '--installed']);
   if (targets === null) {
