@@ -1,4 +1,4 @@
-// One-command testnet demo: checks, build, funding, scenario, record, summary.
+// One-command testnet demo: checks, build, funding, scenario, record, summary, web files.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -56,6 +56,17 @@ function buildWasm() {
   return readFileSync(WASM_PATH);
 }
 
+function buildWebFiles() {
+  try {
+    execFileSync(process.execPath, [path.join(repoRoot, 'scripts', 'build-web.mjs')], {
+      cwd: repoRoot,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
+  } catch {
+    throw new Error('the web files could not be built; fix the cause and run npm run build:web');
+  }
+}
+
 async function main({ period, reuse }) {
   await runPreflight({ period });
   const recordedHash = reuse ? readRecordedWasmHash() : null;
@@ -85,7 +96,13 @@ async function main({ period, reuse }) {
   });
 
   const savedPath = writeDeploymentRecord(repoRoot, record);
-  printSummary(record, path.relative(repoRoot, savedPath));
+  try {
+    printSummary(record, path.relative(repoRoot, savedPath));
+    buildWebFiles();
+  } catch (error) {
+    error.afterRecord = true;
+    throw error;
+  }
 }
 
 let options;
@@ -101,6 +118,8 @@ try {
 } catch (error) {
   // Only the message is printed; error objects may hold internal state.
   console.error(`\nDemo failed: ${redact(error?.message ?? 'unknown error')}`);
-  console.error('deployments/testnet.json was not changed.');
+  console.error(error?.afterRecord
+    ? 'The testnet run succeeded and deployments/testnet.json was saved.'
+    : 'deployments/testnet.json was not changed.');
   process.exit(1);
 }

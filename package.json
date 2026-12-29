@@ -8,10 +8,15 @@
   "scripts": {
     "test": "cargo test",
     "build:wasm": "stellar contract build",
+    "build:web": "node scripts/build-web.mjs",
+    "web:dev": "node scripts/serve.mjs",
     "demo": "node scripts/demo.mjs",
     "check:secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
+  },
+  "devDependencies": {
+    "qrcode": "1.5.4"
   }
 }

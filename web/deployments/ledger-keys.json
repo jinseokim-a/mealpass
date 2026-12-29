@@ -1,0 +1,44 @@
+{
+  "network": "testnet",
+  "contract_id": "CBAEM5WHGMH2DMGLNZ6X2DZIWG73CI5JNVDGA7C2H3KW3FBNRK2BXR3M",
+  "token_address": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "generated_at": "2026-12-29T14:30:43.510Z",
+  "entries": [
+    {
+      "id": "program",
+      "kind": "program",
+      "address": null,
+      "key": "AAAABgAAAAFARnbHMw+hsMtufX0PKLG/sSOpbUZgfFo+1W2ULYq0GwAAABQAAAAB"
+    },
+    {
+      "id": "employee_a",
+      "kind": "employee",
+      "address": "GBHQBFZE23ZW2WFTF4OSX3JNQE4JCRW7YM7SEJQZ5O3EDCAUYP3O6KEJ",
+      "key": "AAAABgAAAAFARnbHMw+hsMtufX0PKLG/sSOpbUZgfFo+1W2ULYq0GwAAABAAAAABAAAAAgAAAA8AAAAIRW1wbG95ZWUAAAASAAAAAAAAAABPAJck1vNtWLMvHSvtLYE4kUbfwz8iJhnrtkGIFMP27wAAAAE="
+    },
+    {
+      "id": "employee_b",
+      "kind": "employee",
+      "address": "GDPMV36T2KWOGH6YMC3ULEIPAS7GTB5HUNGEUCXTFVI3CHZMZHUEVAB5",
+      "key": "AAAABgAAAAFARnbHMw+hsMtufX0PKLG/sSOpbUZgfFo+1W2ULYq0GwAAABAAAAABAAAAAgAAAA8AAAAIRW1wbG95ZWUAAAASAAAAAAAAAADeyu/T0qzjH9hgt0WRDwS+aYeno0xKCvMtUbEfLMnoSgAAAAE="
+    },
+    {
+      "id": "merchant_kimbap",
+      "kind": "merchant",
+      "address": "GBJQQERUIGZ2PTU5OD7QDVNNF7S3RFMZJSFKUUOP6AWQLPVFM64HD4G6",
+      "key": "AAAABgAAAAFARnbHMw+hsMtufX0PKLG/sSOpbUZgfFo+1W2ULYq0GwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAABTCBI0QbOnzp1w/wHVrS/luJWZTIqqUc/wLQW+pWe4cQAAAAE="
+    },
+    {
+      "id": "merchant_bunsik",
+      "kind": "merchant",
+      "address": "GA5EO4IRLYRMVYG7SJXQDIWPHFFWWSTJBCYXDF6CLWAMT5R44A2UUM2Y",
+      "key": "AAAABgAAAAFARnbHMw+hsMtufX0PKLG/sSOpbUZgfFo+1W2ULYq0GwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAA6R3ERXiLK4N+SbwGizzlLa0ppCLFxl8JdgMn2POA1SgAAAAE="
+    },
+    {
+      "id": "pool_balance",
+      "kind": "pool_balance",
+      "address": null,
+      "key": "AAAABgAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAUBGdsczD6Gwy259fQ8osb+xI6ltRmB8Wj7VbZQtirQbAAAAAQ=="
+    }
+  ]
+}
