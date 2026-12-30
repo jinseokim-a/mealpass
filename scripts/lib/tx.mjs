@@ -5,12 +5,10 @@ import {
 } from '@stellar/stellar-sdk';
 import { redact } from './report.mjs';
 
-export { redact };
-
 export const RPC_URL = 'https://soroban-testnet.stellar.org';
 export const FRIENDBOT_URL = 'https://friendbot.stellar.org';
 export const XLM_SAC = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
-export const EXPLORER_TX_BASE = 'https://stellar.expert/explorer/testnet/tx/';
+const EXPLORER_TX_BASE = 'https://stellar.expert/explorer/testnet/tx/';
 export const EXPLORER_CONTRACT_BASE = 'https://stellar.expert/explorer/testnet/contract/';
 
 /** Contract error names by number, as defined in contracts/mealpass/src/lib.rs. */
@@ -57,7 +55,7 @@ export const i128 = (n) => nativeToScVal(BigInt(n), { type: 'i128' });
 export const u64 = (n) => nativeToScVal(BigInt(n), { type: 'u64' });
 export const addr = (pk) => Address.fromString(pk).toScVal();
 
-function contractDataLedgerKey(contractId, key) {
+export function contractDataLedgerKey(contractId, key) {
   return xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
     contract: Address.fromString(contractId).toScAddress(),
     key,
@@ -71,7 +69,7 @@ export const instanceKey = (contractId) =>
 export const wasmCodeKey = (wasmHash) =>
   xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: wasmHash }));
 
-export const dataKeyScVal = (variant, pk) =>
+const dataKeyScVal = (variant, pk) =>
   xdr.ScVal.scvVec(pk ? [xdr.ScVal.scvSymbol(variant), addr(pk)] : [xdr.ScVal.scvSymbol(variant)]);
 
 export const contractDataKey = (contractId, variant, pk) =>
@@ -80,7 +78,7 @@ export const contractDataKey = (contractId, variant, pk) =>
 // Error decoding
 
 /** Contract error number from diagnostic events, or null. */
-export function contractErrorFromEvents(events) {
+function contractErrorFromEvents(events) {
   for (const ev of events ?? []) {
     const topic = ev.event?.body?.v0?.topics?.[1];
     if (topic?.type === 'scvError' && topic.error.type === 'sceContract') {
@@ -161,7 +159,7 @@ export async function simulateView({ server, sourcePk, contract, fnName, args = 
 
 // Submission
 
-export async function pollTx(server, hash, { attempts = 40, intervalMs = 1500 } = {}) {
+async function pollTx(server, hash, { attempts = 40, intervalMs = 1500 } = {}) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const response = await server.getTransaction(hash);
@@ -178,7 +176,7 @@ export async function pollTx(server, hash, { attempts = 40, intervalMs = 1500 } 
  * Signs, sends and waits for a transaction. Only the identical signed
  * transaction is ever sent again, and only after its hash is not found.
  */
-export async function sendSignedTx(server, tx, signer) {
+async function sendSignedTx(server, tx, signer) {
   tx.sign(signer);
   const hash = Buffer.from(tx.hash()).toString('hex');
   const finish = (final) => {
@@ -213,26 +211,26 @@ export async function sendSignedTx(server, tx, signer) {
 }
 
 /** Simulates, assembles, signs and submits one operation. */
-export async function submitOperation({ server, signer, op, expect = 'SUCCESS', fnName = 'operation' }) {
+export async function submitOperation({ server, signer, op, fnName = 'operation' }) {
   const tx = await buildTx(server, signer.publicKey(), op);
   const sim = await retryRead(() => server.simulateTransaction(tx));
   if (!rpc.Api.isSimulationSuccess(sim)) throw simulationError(fnName, sim);
 
   const { hash, final } = await sendSignedTx(server, rpc.assembleTransaction(tx, sim).build(), signer);
-  if (final.status !== expect) {
+  if (final.status !== 'SUCCESS') {
     const code = contractErrorFromEvents(final.diagnosticEventsXdr);
     throw new ContractCallError({
       fnName,
       code,
       name: ERROR_NAMES[code] ?? null,
-      detail: `transaction ${hash} is ${final.status}, expected ${expect}`,
+      detail: `transaction ${hash} is ${final.status}, expected SUCCESS`,
     });
   }
   return { hash, final, sim };
 }
 
-export async function submitContractCall({ server, signer, contract, fnName, args = [], expect = 'SUCCESS' }) {
-  return submitOperation({ server, signer, op: contract.call(fnName, ...args), expect, fnName });
+export async function submitContractCall({ server, signer, contract, fnName, args = [] }) {
+  return submitOperation({ server, signer, op: contract.call(fnName, ...args), fnName });
 }
 
 /**
