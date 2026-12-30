@@ -14,7 +14,7 @@
   };
   const MERCHANTS = {
     merchant_kimbap: { name: 'Kimbap restaurant', short: 'Kimbap' },
-    merchant_bunsik: { name: 'Bunsik restaurant', short: 'Bunsik' },
+    merchant_bunsik: { name: 'Bunsik (snack) restaurant', short: 'Bunsik' },
     outsider: { name: 'Outside restaurant', short: 'Outside' },
   };
   const ENROLLABLE_MERCHANTS = ['merchant_kimbap', 'merchant_bunsik'];
@@ -67,9 +67,13 @@
     if (Number.isNaN(date.getTime())) return null;
     return Object.fromEntries(kstFormat.formatToParts(date).map(({ type, value }) => [type, value]));
   }
-  function formatKst(secondsOrIso) {
+  function formatKstTime(secondsOrIso) {
     const p = kstParts(secondsOrIso);
-    return p ? `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second} KST` : '—';
+    return p ? `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}` : null;
+  }
+  function formatKst(secondsOrIso) {
+    const time = formatKstTime(secondsOrIso);
+    return time === null ? '—' : `${time} KST`;
   }
   function formatKstDay(dayIndex) {
     const p = kstParts(dayIndex * DAY - KST_OFFSET);
@@ -430,7 +434,7 @@
   }
 
   function recentCard(txs) {
-    const items = txs.slice(-8).reverse().map((tx) => el('li', { class: 'tx-row' },
+    const items = txs.slice(-5).reverse().map((tx) => el('li', { class: 'tx-row' },
       el('div', { class: 'tx-row__main' },
         el('div', { class: 'row' },
           el('code', null, tx.function),
@@ -541,7 +545,7 @@
     });
     return [
       pageHead('Merchants', '가맹 식당'),
-      cards.length > 0 ? el('div', { class: 'card-grid' }, cards) : null,
+      cards.length > 0 ? el('div', { class: 'card-grid card-grid--thirds' }, cards) : null,
       paymentsCard(),
       el('p', { class: 'muted' }, 'Restaurant names are demo labels; these are not real businesses.'),
     ];
@@ -644,7 +648,7 @@
       ['Status', (tx) => [txBadge(tx),
         succeeded(tx) ? null : el('span', { class: 'muted' }, 'Ledger: FAILED')]],
       ['Error', (tx) => (succeeded(tx) ? '—' : el('span', { class: 'error-name' }, errorText(tx)))],
-      ['Time', (tx) => formatKst(tx.created_at)],
+      ['Time (KST)', (tx) => formatKstTime(tx.created_at) ?? '—'],
       ['Explorer', (tx) => txLink(tx, ['View →'])],
     ];
     const rows = [...txs].sort((a, b) => a.step - b.step);

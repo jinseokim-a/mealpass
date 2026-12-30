@@ -14,13 +14,13 @@ const RUSTC_HELP = 'rustc 1.101.0 or newer is required. Install: rustup install 
 const TARGET_HELP = 'Rust target wasm32v1-none is required. Install: rustup target add wasm32v1-none';
 
 /** Extracts the first x.y.z version from a text, or null. */
-export function parseVersion(text) {
+function parseVersion(text) {
   const match = /(\d+)\.(\d+)\.(\d+)/.exec(text);
   return match ? match.slice(1, 4).map(Number) : null;
 }
 
 /** True if `actual` is the same as or newer than `minimum`; both are x.y.z texts. */
-export function isVersionAtLeast(actual, minimum) {
+function isVersionAtLeast(actual, minimum) {
   const a = parseVersion(actual);
   const b = parseVersion(minimum);
   if (!a || !b) return false;
@@ -29,11 +29,11 @@ export function isVersionAtLeast(actual, minimum) {
 }
 
 /** Seconds from a unix time to the next 00:00 in Korea (1 to 86,400). */
-export function secondsUntilKstMidnight(unixSeconds) {
+function secondsUntilKstMidnight(unixSeconds) {
   return SECONDS_PER_DAY - ((unixSeconds + KST_OFFSET_SECONDS) % SECONDS_PER_DAY);
 }
 
-export function needsMidnightWait(unixSeconds, period) {
+function needsMidnightWait(unixSeconds, period) {
   return secondsUntilKstMidnight(unixSeconds) < period + MIDNIGHT_MARGIN_SECONDS;
 }
 

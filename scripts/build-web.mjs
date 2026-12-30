@@ -2,10 +2,10 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Address, xdr } from '@stellar/stellar-sdk';
+import { xdr } from '@stellar/stellar-sdk';
 import QRCode from 'qrcode';
 import { deploymentRecordPath, redact } from './lib/report.mjs';
-import { contractDataKey, instanceKey } from './lib/tx.mjs';
+import { addr, contractDataKey, contractDataLedgerKey, instanceKey } from './lib/tx.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
@@ -51,14 +51,10 @@ function readRecord() {
 
 /** Ledger key of the token balance held by the contract. */
 function poolBalanceKey(tokenAddress, contractId) {
-  return xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
-    contract: Address.fromString(tokenAddress).toScAddress(),
-    key: xdr.ScVal.scvVec([
-      xdr.ScVal.scvSymbol('Balance'),
-      Address.fromString(contractId).toScVal(),
-    ]),
-    durability: xdr.ContractDataDurability.persistent,
-  }));
+  return contractDataLedgerKey(tokenAddress, xdr.ScVal.scvVec([
+    xdr.ScVal.scvSymbol('Balance'),
+    addr(contractId),
+  ]));
 }
 
 function buildLedgerKeys({ contract_id: contractId, token, accounts, generated_at: generatedAt }) {
